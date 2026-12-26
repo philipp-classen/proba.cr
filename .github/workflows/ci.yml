@@ -1,0 +1,45 @@
+name: Crystal CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  build-ubuntu:
+    strategy:
+      fail-fast: false
+      matrix:
+        # 1.22.0 is the oldest version that `shard.yml` permits.
+        crystal: ["1.22.0", latest, nightly]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Install Crystal
+        uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: ${{ matrix.crystal }}
+
+      - name: Download source
+        uses: actions/checkout@v4
+
+      - name: Check code formatting
+        # The formatter of another compiler version can want another format.
+        if: matrix.crystal == 'latest'
+        run: make format-check
+
+      - name: Install dependencies
+        run: shards install
+
+      - name: Lint with Ameba
+        # One run is sufficient. Ameba 1.7.0 reports false problems
+        # (Style/VerboseBlock) when the nightly compiler builds it.
+        if: matrix.crystal == 'latest'
+        run: make linter
+
+      - name: Run all tests
+        run: make test-all
+
+      - name: Run the examples
+        run: make test-examples
